@@ -3,6 +3,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { expect, it } from 'vitest';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { createItemsService } from './index.js';
+// Fixed clock so the 2026-09-19 reminder below is always in the future.
+const now = () => new Date('2026-09-13T06:00:00.000Z');
 it.skipIf(!process.env.DATABASE_URL)(
   'persists drafts, enforces one draft, confirms atomically and guards ownership',
   async () => {
@@ -23,12 +25,12 @@ it.skipIf(!process.env.DATABASE_URL)(
       sourceMessageId: 1n,
     };
     try {
-      const service = createItemsService(prisma);
+      const service = createItemsService(prisma, now);
       const draft = await service.createDraft(user.id, input);
       await prisma.$disconnect();
       await prisma.$connect();
       expect(
-        (await createItemsService(prisma).findDraft(user.id))?.awaiting,
+        (await createItemsService(prisma, now).findDraft(user.id))?.awaiting,
       ).toBe('from_whom');
       await expect(
         prisma.item.create({ data: { userId: user.id, what: 'Duplicate' } }),

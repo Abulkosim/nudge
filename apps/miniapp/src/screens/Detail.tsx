@@ -246,7 +246,7 @@ export function Detail({
                   className="h-10 w-full px-3"
                 >
                   <ClockIcon className="text-muted-foreground" />
-                  <SelectValue />
+                  <SelectValue>{remindTime}</SelectValue>
                 </SelectTrigger>
                 <SelectContent position="popper">
                   {times.map((time) => (

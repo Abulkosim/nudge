@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { createItemsService } from '../items/index.js';
 import { createRemindersService } from './index.js';
+import { handleReminderJob } from './worker.js';
 
 const at = (iso: string) => new Date(iso);
 it.skipIf(!process.env.DATABASE_URL)(
@@ -109,19 +110,82 @@ it.skipIf(!process.env.DATABASE_URL)(
         'job-x',
       );
       const sentAt = at('2026-09-20T04:00Z');
-      await reminders.markSent(snoozed!.reminder.id, sentAt);
+      await reminders.markSent(snoozed!.reminder, sentAt, null);
       expect(await reminders.find(snoozed!.reminder.id)).toMatchObject({
         status: 'sent',
         sentAt,
       });
       await reminders.markFailed(snoozed!.reminder.id);
       expect((await reminders.find(snoozed!.reminder.id))?.status).toBe('sent');
-      const repeat = await reminders.createRepeat(
-        third.id,
-        at('2026-09-21T04:00Z'),
+      const scheduledFor = at('2026-09-21T04:00Z');
+      const repeat = await reminders.markSent(
+        thirdReminder,
+        sentAt,
+        scheduledFor,
       );
-      expect(repeat).toMatchObject({ kind: 'repeat', status: 'pending' });
-      expect((await reminders.load(repeat.id))?.item.user.id).toBe(user.id);
+      expect(repeat).toMatchObject({
+        kind: 'repeat',
+        status: 'pending',
+        scheduledFor,
+      });
+      expect((await reminders.load(repeat!.id))?.item.user.id).toBe(user.id);
+      expect(
+        await reminders.markSent(thirdReminder, sentAt, scheduledFor),
+      ).toBeNull();
+    } finally {
+      await prisma.reminder.deleteMany({
+        where: { item: { userId: user.id } },
+      });
+      await prisma.item.deleteMany({ where: { userId: user.id } });
+      await prisma.user.delete({ where: { id: user.id } });
+      await prisma.$disconnect();
+    }
+  },
+);
+it.skipIf(!process.env.DATABASE_URL)(
+  'does not book a repeat when the user snoozes during delivery',
+  async () => {
+    const prisma = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+    });
+    const user = await prisma.user.create({
+      data: {
+        telegramId: -BigInt(randomInt(1, 2 ** 48 - 1)),
+        timezone: 'Asia/Tashkent',
+      },
+    });
+    const items = createItemsService(prisma);
+    const reminders = createRemindersService(prisma);
+    try {
+      const original = await prisma.reminder.create({
+        data: {
+          item: {
+            create: { userId: user.id, what: 'Contract', status: 'open' },
+          },
+          scheduledFor: at('2026-09-19T04:00Z'),
+          jobId: 'job-original',
+        },
+      });
+      const handle = handleReminderJob({
+        reminders,
+        scheduler: { enqueue: async () => 'job-repeat' },
+        sender: {
+          sendMessage: () =>
+            items.snooze(original.itemId, user.id, at('2026-09-22T04:00Z')),
+        },
+        logger: { error: () => {} },
+        now: () => original.scheduledFor,
+      });
+      await handle({
+        id: original.jobId!,
+        data: { reminderId: original.id },
+        retryCount: 0,
+        retryLimit: 5,
+      });
+      const pending = await prisma.reminder.findMany({
+        where: { itemId: original.itemId, status: 'pending' },
+      });
+      expect(pending.map((row) => row.kind)).toEqual(['snooze']);
     } finally {
       await prisma.reminder.deleteMany({
         where: { item: { userId: user.id } },

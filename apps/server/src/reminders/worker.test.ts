@@ -62,11 +62,16 @@ function harness(
   };
   const reminders = {
     load: async (id: string) => (id === reminder.id ? reminder : null),
-    markSent: calls.sent,
     markCancelled: calls.cancelled,
     markFailed: calls.failed,
-    createRepeat: async (itemId: string, scheduledFor: Date) => {
-      calls.repeat(itemId, scheduledFor);
+    markSent: async (
+      row: Reminder,
+      sentAt: Date,
+      scheduledFor: Date | null,
+    ) => {
+      calls.sent(row.id, sentAt);
+      if (!scheduledFor) return null;
+      calls.repeat(row.itemId, scheduledFor);
       return { ...reminder, id: 'r2', kind: 'repeat' as const, scheduledFor };
     },
   } as unknown as RemindersService;

@@ -9,21 +9,23 @@ export interface JobQueue {
   send(
     name: string,
     data: ReminderPayload,
-    options: { startAfter: Date; singletonKey: string },
+    options: { id: string; startAfter: Date; singletonKey: string },
   ): Promise<string | null>;
   cancel(name: string, id: string | string[]): Promise<unknown>;
 }
 export function createScheduler(boss: JobQueue, reminders: RemindersService) {
   async function enqueue(reminder: Reminder) {
-    // The reminder id as singleton key is what stops a replayed enqueue from queueing twice.
+    if (reminder.jobId) return reminder.jobId;
     const jobId = await boss.send(
       reminderQueue,
       { reminderId: reminder.id },
-      { startAfter: reminder.scheduledFor, singletonKey: reminder.id },
+      {
+        id: reminder.id,
+        startAfter: reminder.scheduledFor,
+        singletonKey: reminder.id,
+      },
     );
-    if (jobId === null)
-      return (await reminders.find(reminder.id))?.jobId ?? null;
-    return reminders.setJobId(reminder.id, jobId);
+    return reminders.setJobId(reminder.id, jobId ?? reminder.id);
   }
   return {
     enqueue,

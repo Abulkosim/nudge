@@ -1,5 +1,5 @@
 import { TZDate } from '@date-fns/tz';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 
 type DateResult =
   { date: Date; error?: never } | { date?: never; error: 'invalid' | 'past' };
@@ -51,10 +51,12 @@ export function parseDate(text: string, now: Date, zone: string): DateResult {
   if (offset !== undefined) {
     if (!Number.isSafeInteger(offset) || offset > 365000)
       return { error: 'invalid' };
-    const date = addDays(local, offset);
-    year = date.getFullYear();
-    month = date.getMonth() + 1;
-    day = date.getDate();
+    const date = new Date(
+      Date.UTC(year, local.getMonth(), local.getDate() + offset),
+    );
+    year = date.getUTCFullYear();
+    month = date.getUTCMonth() + 1;
+    day = date.getUTCDate();
   } else {
     const dotted = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?$/.exec(value);
     const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);

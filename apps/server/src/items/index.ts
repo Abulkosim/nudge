@@ -332,9 +332,13 @@ export function createItemsService(
         where: { userId, status: 'open', awaiting: 'snooze_on' },
       });
     },
-    async clearSnoozeQuestion(userId: string) {
+    async clearSnoozeQuestion(userId: string, itemId?: string) {
       const cleared = await prisma.item.updateMany({
-        where: { userId, awaiting: 'snooze_on' },
+        where: {
+          userId,
+          awaiting: 'snooze_on',
+          ...(itemId ? { id: itemId } : {}),
+        },
         data: { awaiting: null },
       });
       return cleared.count > 0;

@@ -1,5 +1,5 @@
 import { TZDate } from '@date-fns/tz';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 
 export const zones = [
   'Asia/Tashkent',
@@ -12,6 +12,7 @@ export const zones = [
 ];
 const key = (value: string) => value.toLowerCase().replace(/\s/g, '');
 const aliases: Record<string, string> = {
+  utc: 'UTC',
   tashkent: 'Asia/Tashkent',
   samarkand: 'Asia/Samarkand',
   bukhara: 'Asia/Samarkand',
@@ -23,11 +24,11 @@ const aliases: Record<string, string> = {
   london: 'Europe/London',
   newyork: 'America/New_York',
 };
-const supported = new Map(
-  Intl.supportedValuesOf('timeZone').map((zone) => [key(zone), zone]),
-);
+const supported = new Map(Object.entries(aliases));
+for (const zone of Intl.supportedValuesOf('timeZone'))
+  supported.set(key(zone), zone);
 export function resolveTimezone(text: string): string | null {
-  return supported.get(key(text)) ?? aliases[key(text)] ?? null;
+  return supported.get(key(text)) ?? null;
 }
 const hour = 60 * 60 * 1000;
 // 09:00 local on the expected date. When that has already passed, an hour from now, so a
@@ -46,12 +47,12 @@ export function reminderInstant(date: Date, zone: string, now: Date): Date {
 }
 // 09:00 local a whole number of days after now, used by the repeat and the snooze choices.
 export function nextMorning(now: Date, zone: string, daysAhead: number): Date {
-  const day = addDays(new TZDate(now, zone), daysAhead);
+  const day = new TZDate(now, zone);
   return new Date(
     new TZDate(
       day.getFullYear(),
       day.getMonth(),
-      day.getDate(),
+      day.getDate() + daysAhead,
       9,
       0,
       0,

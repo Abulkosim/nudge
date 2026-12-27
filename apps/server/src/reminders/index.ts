@@ -27,10 +27,18 @@ export function createRemindersService(prisma: PrismaClient) {
       });
       return row?.jobId ?? null;
     },
-    async markSent(reminderId: string, sentAt: Date) {
-      await prisma.reminder.updateMany({
-        where: { id: reminderId, status: 'pending' },
-        data: { status: 'sent', sentAt },
+    async markSent(reminder: Reminder, sentAt: Date, repeatAt: Date | null) {
+      return prisma.$transaction(async (tx) => {
+        const { id, itemId } = reminder;
+        await tx.$queryRaw`SELECT "id" FROM "Item" WHERE "id" = ${itemId} FOR UPDATE`;
+        const sent = await tx.reminder.updateMany({
+          where: { id, itemId, status: 'pending' },
+          data: { status: 'sent', sentAt },
+        });
+        if (!sent.count || !repeatAt) return null;
+        return tx.reminder.create({
+          data: { itemId, scheduledFor: repeatAt, kind: 'repeat' },
+        });
       });
     },
     async markCancelled(reminderId: string) {
@@ -43,17 +51,6 @@ export function createRemindersService(prisma: PrismaClient) {
       await prisma.reminder.updateMany({
         where: { id: reminderId, status: 'pending' },
         data: { status: 'failed' },
-      });
-    },
-    async createRepeat(itemId: string, scheduledFor: Date): Promise<Reminder> {
-      return prisma.reminder.create({
-        data: {
-          itemId,
-          scheduledFor,
-          kind: 'repeat',
-          status: 'pending',
-          jobId: null,
-        },
       });
     },
   };

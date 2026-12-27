@@ -60,6 +60,13 @@ describe('calendar dates', () => {
     expect(
       parseDate(
         'tomorrow',
+        new Date('2026-03-28T01:30Z'),
+        'America/Nuuk',
+      ).date?.toISOString(),
+    ).toBe('2026-03-28T00:00:00.000Z');
+    expect(
+      parseDate(
+        'tomorrow',
         new Date('2026-12-31T12:00Z'),
         'Europe/London',
       ).date?.toISOString(),

@@ -285,6 +285,23 @@ it('turns a reminder on at 09:00 on the expected date', async () => {
   });
 });
 
+it('shows a snoozed time between half-hour options', async () => {
+  signedIn();
+  stubFetch((url) => {
+    if (url.endsWith('/api/me')) return Response.json(me);
+    if (url.endsWith('/api/items?status=open'))
+      return Response.json({
+        items: [{ ...design, remindAt: '2026-09-19T04:17:00.000Z' }],
+      });
+    return undefined;
+  });
+  render(<App />);
+  const drawer = await openDetail(/Design/);
+  expect(
+    within(drawer).getByRole('combobox', { name: /Reminder time/ }),
+  ).toHaveTextContent('09:17');
+});
+
 it('moves the reminder when another time is picked', async () => {
   signedIn();
   const fetchMock = stubFetch((url, init) => {

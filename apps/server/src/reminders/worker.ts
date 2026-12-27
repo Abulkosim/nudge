@@ -1,6 +1,6 @@
 import { GrammyError } from 'grammy';
 import type { PgBoss } from 'pg-boss';
-import type { Item, Reminder, User } from '../generated/prisma/client.js';
+import type { Item, User } from '../generated/prisma/client.js';
 import { reminderCard, copy } from '../capture/copy.js';
 import { nextMorning } from '../time/timezone.js';
 import type { RemindersService } from './index.js';
@@ -73,9 +73,13 @@ export function handleReminderJob(deps: WorkerDeps) {
         reminderCard(item, reminder.kind),
         { reply_markup: buttons(item) },
       );
-      await deps.reminders.markSent(reminderId, now());
-      if (reminder.kind !== 'repeat' && item.user.timezone)
-        await scheduleRepeat(deps, reminder, item.user.timezone, now());
+      const sentAt = now();
+      const repeatAt =
+        reminder.kind !== 'repeat' && item.user.timezone
+          ? nextMorning(sentAt, item.user.timezone, 1)
+          : null;
+      const repeat = await deps.reminders.markSent(reminder, sentAt, repeatAt);
+      if (repeat) await deps.scheduler.enqueue(repeat);
     } catch (error) {
       const permanent = isPermanent(error);
       if (permanent || job.retryCount >= job.retryLimit)
@@ -94,18 +98,6 @@ export function handleReminderJob(deps: WorkerDeps) {
       if (!permanent) throw error;
     }
   };
-}
-async function scheduleRepeat(
-  deps: WorkerDeps,
-  reminder: Reminder,
-  zone: string,
-  now: Date,
-) {
-  const repeat = await deps.reminders.createRepeat(
-    reminder.itemId,
-    nextMorning(now, zone, 1),
-  );
-  await deps.scheduler.enqueue(repeat);
 }
 export async function startReminderWorker(
   boss: Pick<PgBoss, 'createQueue' | 'work'>,

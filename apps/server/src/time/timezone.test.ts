@@ -27,6 +27,11 @@ it.each([
 it('rejects unknown zones and offsets', () => {
   expect(resolveTimezone('Moon/Base')).toBeNull();
   expect(resolveTimezone('+05:00')).toBeNull();
+  expect(resolveTimezone('constructor')).toBeNull();
+  expect(resolveTimezone('__proto__')).toBeNull();
+});
+it('accepts UTC as a device timezone', () => {
+  expect(resolveTimezone('UTC')).toBe('UTC');
 });
 it.each([
   ['2026-09-19', 'Asia/Tashkent', '2026-09-19T04:00:00.000Z'],
@@ -53,6 +58,7 @@ it('falls back to an hour from now once 09:00 has passed', () => {
   ).toBe('2026-09-19T04:00:00.000Z');
 });
 it.each([
+  ['2026-03-28T01:30:00Z', 'America/Nuuk', 1, '2026-03-28T11:00:00.000Z'],
   ['2026-09-19T10:30:00Z', 'Asia/Tashkent', 1, '2026-09-20T04:00:00.000Z'],
   ['2026-09-19T10:30:00Z', 'Asia/Tashkent', 3, '2026-09-22T04:00:00.000Z'],
   ['2026-03-07T20:00:00Z', 'America/New_York', 1, '2026-03-08T13:00:00.000Z'],

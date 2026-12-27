@@ -325,6 +325,22 @@ it('takes the date from a button and forgets the question on /cancel', async () 
     'There is nothing to cancel.',
   );
 });
+it.each(['/cancel', 'Back'])(
+  'ignores old date buttons after %s',
+  async (back) => {
+    const h = harness();
+    await h.tap('s4');
+    if (back === 'Back') await h.tap('sb');
+    else await h.text('/cancel');
+    expect(h.rows[0]?.awaiting).toBeNull();
+    await h.tap('sd1');
+    expect(h.scheduler.enqueue).not.toHaveBeenCalled();
+    expect(h.scheduler.cancelJobs).not.toHaveBeenCalled();
+    expect(h.method('answerCallbackQuery').at(-1)?.text).toBe(
+      'Use the current question.',
+    );
+  },
+);
 it('refuses another user and asks for a timezone first', async () => {
   const h = harness();
   await h.tap('rc', 999);

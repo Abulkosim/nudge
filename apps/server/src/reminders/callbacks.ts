@@ -137,9 +137,11 @@ export function registerReminders(
         await ctx.editMessageReplyMarkup({
           reply_markup: snoozeButtons(item.id),
         });
-      else if (action === 'sb')
+      else if (action === 'sb') {
+        if (item.awaiting === 'snooze_on')
+          await items.clearSnoozeQuestion(user.id, item.id);
         await ctx.editMessageReplyMarkup({ reply_markup: buttons(item.id) });
-      else if (action === 's4') {
+      } else if (action === 's4') {
         if (await items.askSnoozeDate(item.id, user.id))
           await ctx.reply(copy.untilWhen, {
             reply_markup: dateButtons(item.id),
@@ -160,6 +162,7 @@ export function registerReminders(
           nextMorning(now(), user.timezone, action === 's2' ? 1 : 3),
           true,
         );
+      else if (item.awaiting !== 'snooze_on') response = copy.stale;
       else
         await answer(
           ctx,

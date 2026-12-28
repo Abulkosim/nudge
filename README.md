@@ -39,3 +39,7 @@ Fill in `.env` before starting. At least `DATABASE_URL` and `BOT_TOKEN` are need
 - `pnpm build` builds everything
 
 Deploy notes are in [docs/deploy.md](docs/deploy.md). Design decisions are in [docs/decisions](docs/decisions).
+
+## License
+
+[MIT](LICENSE).
